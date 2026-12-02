@@ -22,7 +22,7 @@ def classify(image):
 
 with gr.Blocks(title="Pneumonia X-ray Classifier") as demo:
     gr.Markdown("# 🫁 Pneumonia Classification from Chest X-rays\n"
-                "Customized CNN trained from scratch (400 images, test accuracy 96.7%). "
+                "Customized CNN trained from scratch (400 images, 95% on its own test set and 88.9% on 624 new Kaggle test X-rays). "
                 "Upload a chest X-ray (JPG, JPEG, PNG) and press **Classify Image**.")
     gr.Markdown("⚠️ **For academic and research use only. Not a medical diagnostic tool.**")
     with gr.Row():
