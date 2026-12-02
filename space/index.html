@@ -4,14 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pneumonia X-ray Classifier</title>
-<script type="module" crossorigin src="https://cdn.jsdelivr.net/npm/@gradio/lite/dist/lite.js"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@gradio/lite/dist/lite.css" />
+<script type="module" crossorigin src="https://cdn.jsdelivr.net/npm/@gradio/lite@5.29.0/dist/lite.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@gradio/lite@5.29.0/dist/lite.css" />
 </head>
 <body>
 <gradio-lite>
 <gradio-requirements>
 numpy
 Pillow
+anyio==4.9.0
 </gradio-requirements>
 <gradio-file name="weights.npz" url="https://raw.githubusercontent.com/savage20-pro/pneumonia-xray-cnn/main/space/weights.npz"></gradio-file>
 <gradio-file name="model_numpy.py" url="https://raw.githubusercontent.com/savage20-pro/pneumonia-xray-cnn/main/space/model_numpy.py"></gradio-file>
