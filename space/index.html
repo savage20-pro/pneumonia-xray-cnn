@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pneumonia X-ray Classifier</title>
+<script type="module" crossorigin src="https://cdn.jsdelivr.net/npm/@gradio/lite/dist/lite.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@gradio/lite/dist/lite.css" />
+</head>
+<body>
+<gradio-lite>
+<gradio-requirements>
+numpy
+Pillow
+</gradio-requirements>
+<gradio-file name="weights.npz" url="https://raw.githubusercontent.com/savage20-pro/pneumonia-xray-cnn/main/space/weights.npz"></gradio-file>
+<gradio-file name="model_numpy.py">
+"""Forward pass of the trained CNN written with NumPy only.
+
+The browser app (Gradio-Lite on Hugging Face Static Space) cannot run TensorFlow,
+so the weights of pneumonia_cnn.keras were exported to weights.npz and the same
+layers (Conv3x3 'same' + ReLU -> MaxPool2x2, x3 -> Flatten -> Dense ReLU -> Dense sigmoid)
+are computed here. Results match model.predict() (difference < 0.001).
+"""
+import numpy as np
+from numpy.lib.stride_tricks import sliding_window_view
+
+
+def conv_relu(x, k, b):
+    xp = np.pad(x, ((1, 1), (1, 1), (0, 0)))                 # padding="same"
+    patches = sliding_window_view(xp, (3, 3), axis=(0, 1))   # H, W, C, 3, 3
+    y = np.einsum("hwcij,ijco->hwo", patches, k, optimize=True) + b
+    return np.maximum(y, 0)                                  # ReLU
+
+
+def maxpool(x):
+    h, w, c = x.shape
+    return x.reshape(h // 2, 2, w // 2, 2, c).max(axis=(1, 3))
+
+
+def predict_pneumonia(img_128, W):
+    """img_128: (128,128) float array 0-1. Returns probability of Pneumonia."""
+    x = img_128[..., None]
+    for i in range(3):
+        x = maxpool(conv_relu(x, W[f"c{i}_k"].astype("float32"), W[f"c{i}_b"]))
+    x = x.reshape(-1)                                         # Flatten (Dropout is off at inference)
+    x = np.maximum(x @ W["d0_k"].astype("float32") + W["d0_b"], 0)
+    z = x @ W["d1_k"].astype("float32") + W["d1_b"]
+    return float(1 / (1 + np.exp(-z[0])))                     # Sigmoid
+
+</gradio-file>
+<gradio-file name="app.py" entrypoint>
+
+import numpy as np
+import gradio as gr
+from model_numpy import predict_pneumonia
+
+W = dict(np.load("weights.npz"))
+
+
+def classify(image):
+    if image is None:
+        return "Please upload an image first.", None
+    img = image.convert("L").resize((128, 128))
+    x = np.array(img, dtype="float32") / 255.0
+    p = predict_pneumonia(x, W)
+    label = "Pneumonia" if p >= 0.5 else "Normal"
+    return f"Prediction: {label}", {"Normal": 1 - p, "Pneumonia": p}
+
+
+with gr.Blocks(title="Pneumonia X-ray Classifier") as demo:
+    gr.Markdown("# 🫁 Pneumonia Classification from Chest X-rays\n"
+                "Customized CNN trained from scratch on 400 chest X-rays (Kaggle Chest X-Ray Pneumonia), "
+                "test accuracy 96.7%. Upload a chest X-ray (JPG, JPEG, PNG) and press **Classify Image**. "
+                "The model runs in your browser (first load can take ~30 s).")
+    gr.Markdown("⚠️ **For academic and research use only. This is NOT a medical diagnostic tool.** "
+                "Do not upload images with private patient information.")
+    with gr.Row():
+        inp = gr.Image(type="pil", label="Chest X-ray (preview)", sources=["upload"])
+        with gr.Column():
+            pred = gr.Textbox(label="Predicted class")
+            probs = gr.Label(label="Class-wise probability", num_top_classes=2)
+    with gr.Row():
+        btn = gr.Button("Classify Image", variant="primary")
+        gr.ClearButton([inp, pred, probs], value="Reset / Clear")
+    btn.click(classify, inputs=inp, outputs=[pred, probs])
+    gr.Markdown("Emir Anış · Deep Learning Lab L4, Vizja University · "
+                "[Code on GitHub](https://github.com/savage20-pro/pneumonia-xray-cnn)")
+
+demo.launch()
+
+</gradio-file>
+</gradio-lite>
+</body>
+</html>
